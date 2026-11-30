@@ -1,0 +1,281 @@
+# **Practical: Configure Jenkins Job with GitHub and Automate Build on Linux**
+
+**Aim:** Configure a Jenkins job connected to a GitHub repository and automatically trigger a build whenever code is pushed or updated to GitHub.
+
+**Platform: Ubuntu Linux**
+
+## **1. Prerequisites**
+
+- Ubuntu Linux
+- Jenkins installed and running
+- Git installed
+- GitHub account
+- Internet connection
+
+## **2. Create a sample project on GitHub**
+
+Create a GitHub repository named `jenkins-demo`.
+
+Inside the repository, create a file named `build.sh`.
+
+### `build.sh`
+
+```
+#!/bin/bash
+
+echo "Build started..."
+echo "Compiling project..."
+echo "Build successful!"
+```
+
+This script simulates a simple automated build.
+
+## **3. Install Jenkins and Git on Linux**
+
+Run the following commands in the Ubuntu terminal:
+
+```
+sudo apt update
+sudo apt install -y git openjdk-17-jre
+```
+
+If Jenkins is not installed yet, install it using the official Jenkins Linux installation instructions.
+
+Start Jenkins:
+
+```
+sudo systemctl start jenkins
+sudo systemctl enable jenkins
+```
+
+Check Jenkins status:
+
+```
+sudo systemctl status jenkins
+```
+
+If it shows active (running), Jenkins is running.
+
+### **Jenkins installation (official Ubuntu commands)**
+
+**Use Java 21 for current Jenkins versions.**
+
+```
+sudo apt update
+sudo apt install -y fontconfig openjdk-21-jre wget
+```
+
+Add Jenkins repository:
+
+```
+sudo mkdir -p /etc/apt/keyrings
+
+sudo wget -O /etc/apt/keyrings/jenkins-keyring.asc \
+https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key
+```
+
+```
+echo "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" | sudo tee /etc/apt/sources.list.d/jenkins.list > /dev/null
+```
+
+Install Jenkins:
+
+```
+sudo apt update
+sudo apt install -y jenkins
+```
+
+Start the service:
+
+```
+sudo systemctl enable --now jenkins
+sudo systemctl status jenkins
+```
+
+### **4. Open Jenkins in browser**
+
+Open:
+
+[**http://localhost:8080**](http://localhost:8080?utm_source=chatgpt.com)
+
+Get the initial admin password:
+
+```
+sudo cat /var/lib/jenkins/secrets/initialAdminPassword
+```
+
+- Copy the password.
+- Paste it into Jenkins.
+- Click Install suggested plugins.
+- Create your admin account.
+
+## **5. Create a Jenkins job**
+
+**Perform these steps in the Jenkins browser interface.**
+
+1. Click **New Item**.
+2. Enter the job name: `GitHub-Automatic-Build`.
+3. Select **Freestyle project**.
+4. Click **OK**.
+
+### **Configure Source Code Management**
+
+1. Scroll to **Source Code Management**.
+2. Select **Git**.
+3. Enter your repository URL:
+
+```
+https://github.com/YOUR-USERNAME/jenkins-demo.git
+```
+
+4\. Branch Specifier:
+
+```
+*/main
+```
+
+If the repository is public, credentials are not required.
+
+### **Configure Build Trigger**
+
+Under **Build Triggers**, tick:
+
+GitHub hook trigger for GITScm polling
+
+This option allows Jenkins to receive GitHub push events and trigger a build.
+
+### **Configure Build Step**
+
+1. Scroll to **Build**.
+2. Click **Add build step**.
+3. Select **Execute shell**.
+4. Enter the following:
+
+```
+echo "Build started"
+chmod +x build.sh
+./build.sh
+echo "Build completed successfully"
+```
+
+5\. Click **Save**.
+
+## **6. Configure GitHub Webhook**
+
+**Important:** GitHub cannot send a webhook to `localhost:8080`. Jenkins must be accessible from the internet for a real GitHub webhook to work.
+
+For a Linux practical, if Jenkins is running locally, you can use a tunnel such as ngrok to expose it temporarily.
+
+### **A. Get a public URL**
+
+If ngrok is installed and authenticated:
+
+```
+ngrok http 8080
+```
+
+It will generate a public URL similar to:
+
+```
+https://abc123.ngrok-free.app
+```
+
+Use the actual URL generated on your machine, not this example.
+
+### **B. Add webhook on GitHub**
+
+1. Open your GitHub repository.
+2. Go to **Settings**.
+3. Click **Webhooks**.
+4. Click **Add webhook**.
+
+Fill in:
+
+| Field        | Value                                     |
+| ------------ | ----------------------------------------- |
+| Payload URL  | `https://YOUR-PUBLIC-URL/github-webhook/` |
+| Content type | `application/json`                        |
+| Secret       | Leave blank for this basic practical      |
+| Events       | Just the push event                       |
+
+5\. Click **Add webhook**.
+
+## **7. Execute and test the automated build**
+
+### **First test: Manually**
+
+1. Open Jenkins dashboard.
+2. Click `GitHub-Automatic-Build`.
+3. Click **Build Now**.
+4. Open **Build History**.
+5. Click the latest build.
+6. Click **Console Output**.
+
+**Expected output:**
+
+```
+Build started
+Build started...
+Compiling project...
+Build successful!
+Build completed successfully
+Finished: SUCCESS
+```
+
+### **Second test: Automatically through GitHub**
+
+Modify `build.sh` in your GitHub repository.
+
+For example, change it to:
+
+```
+#!/bin/bash
+
+echo "Build started..."
+echo "New code received from GitHub"
+echo "Compiling project..."
+echo "Build successful!"
+```
+
+Commit and push the change:
+
+```
+git add .
+git commit -m "Update build script"
+git push origin main
+```
+
+Now open Jenkins.
+
+## **Automatic build triggered!**
+
+GitHub sends a push webhook → Jenkins receives it → Jenkins pulls the updated code → Jenkins executes the build.
+
+Open the latest build's **Console Output** to verify the updated code was executed.
+
+[How To Automate Jenkins Job Configuration Using Job DSL | DigitalOcean](https://images.openai.com/static-rsc-4/n4TljG4aHlM5jOh-pdXigiWjizFUsoMnkuzHusFTYwopwEqs9FKBTd5AvyGDKAwwhrym35rD6sf7b0U4KHilMuHdGE2LKg8Y_wAl7P4NIso8dIdV1YDLu-ItN0sabCYqb79P9AQ06aQWXhjZat5TJ3RIcU9J3HSsieyGgYEssVE?purpose=inline)
+
+## **8. Workflow diagram**
+
+\#chatgpt-mermaid-\_r_169\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_169\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_169\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_169\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_169\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_169\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_169\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_169\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_169\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_169\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_169\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_169\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_169\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_169\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_169\_ p{margin:0;}#chatgpt-mermaid-\_r_169\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_169\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_169\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_169\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_169\_ .label text,#chatgpt-mermaid-\_r_169\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_169\_ .node rect,#chatgpt-mermaid-\_r_169\_ .node circle,#chatgpt-mermaid-\_r_169\_ .node ellipse,#chatgpt-mermaid-\_r_169\_ .node polygon,#chatgpt-mermaid-\_r_169\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_169\_ .rough-node .label text,#chatgpt-mermaid-\_r_169\_ .node .label text,#chatgpt-mermaid-\_r_169\_ .image-shape .label,#chatgpt-mermaid-\_r_169\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_169\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_169\_ .rough-node .label,#chatgpt-mermaid-\_r_169\_ .node .label,#chatgpt-mermaid-\_r_169\_ .image-shape .label,#chatgpt-mermaid-\_r_169\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_169\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_169\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_169\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_169\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_169\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_169\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_169\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_169\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_169\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_169\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_169\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_169\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_169\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_169\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_169\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_169\_ .icon-shape,#chatgpt-mermaid-\_r_169\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_169\_ .icon-shape p,#chatgpt-mermaid-\_r_169\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_169\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_169\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_169\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_169\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_169\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_169\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_169\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_169\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_169\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_169\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_169\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_169\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_169\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_169\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_169\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_169\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_169\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_169\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_169\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_169\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_169\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_169\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_169\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_169\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_169\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_169\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_169\_ .node rect,#chatgpt-mermaid-\_r_169\_ .node circle,#chatgpt-mermaid-\_r_169\_ .node ellipse,#chatgpt-mermaid-\_r_169\_ .node polygon,#chatgpt-mermaid-\_r_169\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_169\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_169\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_169\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_169\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_169\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Developer modifies codeGit commit and pushGitHub RepositoryGitHub WebhookJenkins ServerFetch updated codeExecute BuildBuild Success
+
+## **9. Result**
+
+**Result: Jenkins was configured with GitHub to automatically trigger and execute a build whenever new source code changes are pushed to the repository.**
+
+## **Viva questions**
+
+| Question                                                | Answer                                                                                                  |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| What is Jenkins?                                        | Jenkins is an open-source automation server used for CI/CD.                                             |
+| What is a Jenkins job?                                  | A job is a task configured to perform automated operations.                                             |
+| What is a webhook?                                      | A webhook sends an HTTP notification to another application when an event occurs.                       |
+| What is CI?                                             | Continuous Integration is the process of regularly integrating and automatically testing/building code. |
+| What is a Freestyle project?                            | A basic Jenkins job configured through the graphical interface.                                         |
+| What is a build?                                        | A process of executing tasks to verify, compile or package code.                                        |
+| What is GitHub?                                         | GitHub is a cloud platform for hosting and collaborating on Git repositories.                           |
+| What is Console Output?                                 | It displays logs generated during a Jenkins build.                                                      |
+| Why do we use Git in Jenkins?                           | To fetch and manage source code from repositories.                                                      |
+| Why does GitHub need a public Jenkins URL for webhooks? | GitHub must be able to reach Jenkins over the network to send the push notification.                    |
+
+**Freestyle job → Git repository → GitHub push trigger → Execute shell → Webhook → Push → Console Output** sequence.
