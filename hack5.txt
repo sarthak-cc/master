@@ -1,0 +1,113 @@
+Part A: Install Jenkins on Ubuntu
+Step 1: Update the system and install Java and Git
+Jenkins needs Java (version 17 or 21). Git is needed to download code from GitHub.
+sudo apt update
+sudo apt install -y fontconfig openjdk-17-jre git
+java -version
+
+Step 2: Add the Jenkins repository key and source
+This tells Ubuntu where to download Jenkins from.
+sudo mkdir -p /etc/apt/keyrings
+sudo wget -O /etc/apt/keyrings/jenkins-keyring.asc \
+ https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
+echo "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc] \
+https://pkg.jenkins.io/debian-stable binary/" | \
+ sudo tee /etc/apt/sources.list.d/jenkins.list > /dev/null
+
+Step 3: Install and start Jenkins
+enable makes Jenkins start automatically after reboot.
+sudo apt update
+sudo apt install -y jenkins
+sudo systemctl enable --now jenkins
+sudo systemctl status jenkins
+
+Step 4: Get the initial admin password
+Jenkins asks for this password the first time you open it.
+sudo cat /var/lib/jenkins/secrets/initialAdminPassword
+If apt shows a signature or NO_PUBKEY error, Jenkins has changed its key. Copy the latest key and repository
+lines from jenkins.io/doc/book/installing/linux and repeat Step 2. If the page does not open, run sudo ufw allow
+8080.
+
+Step 5: Install Python for the demo build (used later)
+sudo apt install -y python3 python3-pip python3-venv
+
+Part B: Install Jenkins on Windows
+
+Step 6: Install Java (JDK 17)
+Open PowerShell as Administrator. You can also download Temurin JDK 17 from adoptium.net.
+winget install -e --id EclipseAdoptium.Temurin.17.JDK
+java -version
+
+Step 7: Install Git for Windows and Python
+Download Git from git-scm.com and Python from python.org (tick 'Add Python to PATH').
+
+Step 8: Download the Jenkins installer
+Go to jenkins.io/download > choose Windows (LTS). A file jenkins.msi is downloaded.
+
+Step 9: Run the installer
+Double-click jenkins.msi > Next > keep the default folder > Run service as LocalSystem (fine for lab) > Port
+8080 and click Test Port > choose the Java path > Next > Install > Finish.
+
+Step 10: Get the initial admin password
+The installer shows the path of the password file. Normally it is:
+C:\ProgramData\Jenkins\.jenkins\secrets\initialAdminPassword
+Open it in Notepad and copy the password. Check that the service is running in services.msc (service
+name: Jenkins).
+Part C: First-time setup (same on Ubuntu and Windows)
+
+Step 11: Open Jenkins in the browser
+http://localhost:8080
+
+Step 12: Unlock, install plugins, create admin
+Paste the initial admin password > Install suggested plugins (wait to finish) > create the first admin user >
+Save and Finish > Start using Jenkins. You will see the Jenkins dashboard.
+Part D: Create a simple job
+
+Step 13: Create a Freestyle job
+Dashboard > New Item > name: hello-job > select Freestyle project > OK.
+
+Step 14: Add a build step
+Scroll to Build Steps > Add build step > Execute shell (Ubuntu) or Execute Windows batch command
+(Windows) > type the commands > Save.
+echo Hello from Jenkins
+echo Build number is %BUILD_NUMBER% <- Windows batch
+echo "Build number is $BUILD_NUMBER" <- Ubuntu shell
+
+Step 15: Run the job
+Click Build Now. A build #1 appears in Build History. Click it > Console Output to see the log. It ends with
+Finished: SUCCESS.
+
+Part E: Job connected to version control (GitHub)
+Step 16: Create a new job connected to Git
+New Item > name: ci-demo-build > Freestyle project > OK. Under Source Code Management select Git
+and paste the repository URL of the project from Practical 5. Branch Specifier: */main. (If the repo is private,
+add credentials with your GitHub token.)
+Repository URL : https://github.com/your-username/ci-demo.git
+Branch : */main
+
+Step 17: Add the build commands
+Build Steps > Execute shell (Ubuntu). It creates a virtual environment, installs pytest and runs tests.
+python3 -m venv venv
+. venv/bin/activate
+pip install -r requirements.txt
+pytest
+For Windows use Execute Windows batch command instead:
+python -m venv venv
+call venv\Scripts\activate
+pip install -r requirements.txt
+pytest
+
+Step 18: Run the build and read the log
+Save > Build Now > open the build > Console Output. You will see Jenkins cloning the repository, running
+pytest and printing Finished: SUCCESS.
+
+Step 19: Make it automatic with a trigger
+Open the job > Configure > Build Triggers > tick Poll SCM and enter the schedule below. Jenkins now
+checks GitHub every 2 minutes and builds only if there is a new commit. Save.
+H/2 * * * *
+
+Step 20: Test the automation
+Push a new commit to GitHub (change any file). Wait up to 2 minutes. A new build starts by itself in Build
+History.
+git commit -am "Trigger Jenkins build"
+git push origin main

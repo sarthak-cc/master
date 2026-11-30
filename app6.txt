@@ -1,0 +1,129 @@
+• Dockerfile: a text file with instructions to build an image (the container configuration file).
+• Image: a read-only template built from a Dockerfile. Like a class or an installer.
+• Container: a running instance of an image. Like an object.
+• Registry: a store for images, e.g. Docker Hub.
+Dockerfile --docker build--> Image --docker run--> Container (running app)
+ |
+ docker push --> Docker Hub (registry)
+Dockerfile instruction Meaning
+FROM Base image to start from, e.g. nginx:alpine
+COPY Copy files from your computer into the image
+EXPOSE Documents the port the app listens on
+CMD Default command that runs when the container starts
+What we will do: (1) install Docker, (2) write a Dockerfile for a small web page served by nginx, (3) build an
+image, (4) run it as a container and open it in the browser, (5) manage and remove it.
+Part A: Install Docker on Ubuntu
+
+Step 1: Option 1 - quick install (easiest for the lab)
+Installs Docker from Ubuntu's own repository.
+sudo apt update
+sudo apt install -y docker.io
+sudo systemctl enable --now docker
+
+Step 2: Option 2 - official Docker repository (latest version)
+Use this if you want the newest Docker. Do Option 1 or Option 2, not both.
+sudo apt update
+sudo apt install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+ -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) \
+signed-by=/etc/apt/keyrings/docker.asc] \
+https://download.docker.com/linux/ubuntu \
+$(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+ sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io \
+ docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+
+Step 3: Allow your user to run docker without sudo
+After this, log out and log in again (or run newgrp docker).
+sudo usermod -aG docker $USER
+newgrp docker
+
+Step 4: Verify the installation
+hello-world downloads a tiny image and prints a welcome message. This proves Docker works.
+docker --version
+docker run hello-world
+
+Part B: Install Docker on Windows
+Step 5: Enable WSL 2
+Docker Desktop uses WSL 2. Open PowerShell as Administrator, run this, then restart the computer.
+Virtualisation must be enabled in BIOS.
+wsl --install
+
+Step 6: Download and install Docker Desktop
+Download from docker.com/products/docker-desktop, or use winget. Keep the option Use WSL 2 instead of
+Hyper-V ticked. Restart if asked.
+winget install -e --id Docker.DockerDesktop
+
+Step 7: Start Docker Desktop
+Open Docker Desktop from the Start menu, accept the agreement, and wait until it shows Engine running
+(green).
+
+Step 8: Verify in PowerShell
+docker --version
+docker run hello-world
+
+Part C: Practical - build and run your own container
+
+Step 9: Create a project folder
+mkdir docker-lab
+cd docker-lab
+
+Step 10: Create the web page
+Create the file index.html with this content (nano index.html or Notepad).
+File: index.html
+<html>
+ <body>
+ <h1>Hello from my Docker container!</h1>
+ <p>Practical 7 - DevOps Lab</p>
+ </body>
+</html>
+
+Step 11: Create the Dockerfile
+The file name must be exactly Dockerfile with no extension.
+File: Dockerfile
+FROM nginx:alpine
+COPY index.html /usr/share/nginx/html/index.html
+EXPOSE 80
+Meaning: start from the small nginx web server image, copy our page into nginx's web folder, and document
+port 80.
+
+Step 12: Build the image
+-t gives a name and tag. The dot (.) means 'use the Dockerfile in this folder'.
+docker build -t mywebapp:v1 .
+docker images
+
+Step 13: Run a container from the image
+-d runs in background, -p 8080:80 maps your port 8080 to the container's port 80, --name gives a name.
+docker run -d -p 8080:80 --name mycontainer mywebapp:v1
+docker ps
+
+Step 14: Test the application
+Open http://localhost:8080 in a browser. Your page appears. Or use curl:
+curl http://localhost:8080
+
+Step 15: Inspect the container
+logs shows output. exec -it opens a shell inside the running container.
+docker logs mycontainer
+docker exec -it mycontainer sh
+ls /usr/share/nginx/html
+exit
+
+Step 16: Stop and remove everything
+ps -a also lists stopped containers. rmi deletes the image.
+docker stop mycontainer
+docker ps -a
+docker rm mycontainer
+docker rmi mywebapp:v1
+
+Step 17: (Optional) Push the image to Docker Hub
+Create a free account on hub.docker.com first.
+docker login
+docker tag mywebapp:v1 your-dockerhub-username/mywebapp:v1
+docker push your-dockerhub-username/mywebapp:v1
+If you see 'permission denied' on Ubuntu, add 'sudo' before docker or redo the usermod step. If the port is already
+in use, change 8080 to 8081.

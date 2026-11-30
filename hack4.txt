@@ -1,0 +1,68 @@
+Step 1: Create a GitHub repository and clone it
+Create ci-demo on GitHub (with README), then clone it.
+git clone https://github.com/your-username/ci-demo.git
+cd ci-demo
+
+Step 2: Create the project files
+Create these three files in the folder (use nano, VS Code or Notepad). Use exactly this content.
+File: calculator.py
+def add(a, b):
+ return a + b
+File: test_calculator.py
+from calculator import add
+def test_add():
+ assert add(2, 3) == 5
+File: requirements.txt
+pytest
+
+Step 3: Create the workflow folder and file
+GitHub only reads workflows from this exact path.
+mkdir -p .github/workflows
+nano .github/workflows/ci.yml
+File: .github/workflows/ci.yml
+name: CI Pipeline
+on:
+ push:
+ branches: [ main ]
+ pull_request:
+ branches: [ main ]
+jobs:
+ build-and-test:
+ runs-on: ubuntu-latest
+ steps:
+ - name: Checkout code
+ uses: actions/checkout@v4
+ - name: Set up Python
+ uses: actions/setup-python@v5
+ with:
+ python-version: "3.11"
+ - name: Install dependencies
+ run: pip install -r requirements.txt
+ - name: Run tests
+ run: pytest
+Meaning of the file: on = run when code is pushed or a PR is opened on main. runs-on = use a GitHub
+Ubuntu machine. The four steps download the code, install Python, install pytest and run the tests.
+Indentation in YAML must use spaces, not tabs.
+
+Step 4: (Optional) Test locally first
+Checks that the test passes on your machine before pushing.
+pip install -r requirements.txt
+pytest
+
+Step 5: Commit and push - this triggers the workflow
+git add .
+git commit -m "Add calculator, tests and CI workflow"
+git push origin main
+
+Step 6: Watch the workflow run
+Open the repository on GitHub > Actions tab > click the latest run > click the job build-and-test > expand
+each step to see logs. A green tick means success.
+
+Step 7: Make the build fail on purpose
+Change the test to a wrong value, push again, and see the red cross. Then fix it.
+# in test_calculator.py change 5 to 6: assert add(2, 3) == 6
+git commit -am "Break test on purpose"
+git push origin main
+# Actions tab shows a red X. Now change it back to 5 and push again:
+git commit -am "Fix test"
+git push origin main

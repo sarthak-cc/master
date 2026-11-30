@@ -1,0 +1,146 @@
+Configuration management means keeping many servers set up in the same, correct way (same software,
+same files, same services). Doing this by logging in to each server manually is slow and error-prone. Ansible
+is an open-source tool that does it from one place: you describe the desired state in a file and Ansible makes
+every server match it.
+• Agentless: nothing needs to be installed on the servers. Ansible connects over SSH (Linux) and runs
+tasks.
+• Control node: the machine where Ansible is installed and from which you run commands.
+• Managed nodes: the servers that Ansible configures.
+• Idempotent: running the same playbook again changes nothing if the system is already correct.
+Term Meaning
+Inventory A file that lists the managed hosts, grouped (e.g. webservers, dbservers)
+Module A ready-made tool for one job, e.g. ping, apt, copy, service
+Task One call of a module with some arguments
+Playbook A YAML file containing the hosts to target and a list of tasks. This is the automation script
+Ad-hoc command A one-line Ansible command for a quick job without a playbook
+ SSH +--> Managed node 1 (web1)
+Control node --------------------------------+--> Managed node 2 (web2)
+(Ansible + inventory + playbook) +--> Managed node 3 (db1)
+What we will do: (1) install Ansible, (2) write an inventory file with groups, (3) test the connection with ad-hoc
+commands, (4) write a playbook that installs and starts a web server, (5) run it and run it again to see
+idempotency.
+
+Part A: Install Ansible on Ubuntu
+
+Step 1: Option 1 - quick install
+sudo apt update
+sudo apt install -y ansible
+ansible --version
+
+Step 2: Option 2 - latest version from the Ansible PPA
+
+Do Option 1 or Option 2.
+sudo apt update
+sudo apt install -y software-properties-common
+sudo add-apt-repository --yes --update ppa:ansible/ansible
+sudo apt install -y ansible
+ansible --version
+
+Part B: Install Ansible on Windows
+Ansible cannot run as a control node directly on Windows. The standard way is to use WSL (Windows
+Subsystem for Linux), which gives you a real Ubuntu terminal inside Windows.
+DevOps Lab - Practical Exam Guide | TY A IT | MMCOE Pune Page 24
+
+Step 3: Install Ubuntu on WSL
+Open PowerShell as Administrator, run this and restart the PC. Then open Ubuntu from the Start menu and
+create a username and password.
+wsl --install -d Ubuntu
+
+Step 4: Install Ansible inside the Ubuntu (WSL) terminal
+
+Now follow exactly the Ubuntu steps from Part A.
+sudo apt update
+sudo apt install -y ansible
+ansible --version
+All commands in Part C work the same inside WSL.
+
+Part C: Practical - inventory, ad-hoc commands and playbook
+
+Step 5: Make a working folder
+mkdir ansible-lab
+cd ansible-lab
+
+Step 6: (Only for multiple machines) Set up SSH key login
+Ansible logs in to managed nodes using SSH. Install the SSH server on each managed node, then copy your
+key from the control node. Skip this step if you use only your own machine.
+# on each managed node:
+sudo apt install -y openssh-server
+# on the control node:
+ssh-keygen -t ed25519 # press Enter for all questions
+ssh-copy-id ubuntu@192.168.1.10
+ssh-copy-id ubuntu@192.168.1.11
+ssh ubuntu@192.168.1.10 # should log in without password
+
+Step 7: Create the inventory file
+Option 1 manages your own machine (easiest for the exam). Option 2 manages several machines in groups.
+Create the file inventory.ini.
+File: inventory.ini (Option 1: single machine)
+[webservers]
+localhost ansible_connection=local
+File: inventory.ini 
+(Option 2: multiple machines)
+[webservers]
+web1 ansible_host=192.168.1.10 ansible_user=ubuntu
+web2 ansible_host=192.168.1.11 ansible_user=ubuntu
+[dbservers]
+db1 ansible_host=192.168.1.12 ansible_user=ubuntu
+[all:vars]
+ansible_python_interpreter=/usr/bin/python3
+
+Step 8: View the inventory
+ansible-inventory -i inventory.ini --list
+ansible-inventory -i inventory.ini --graph
+
+Step 9: Test the connection with the ping module
+-i is the inventory file, -m is the module. SUCCESS with 'pong' means Ansible can reach the hosts.
+ansible all -i inventory.ini -m ping
+
+Step 10: Run ad-hoc commands
+Quick one-line tasks on a group or on all hosts. -K asks for the sudo password (needed with --become).
+ansible all -i inventory.ini -m command -a "uptime"
+ansible webservers -i inventory.ini -m command -a "df -h"
+ansible webservers -i inventory.ini -m apt -a "name=git state=present" --become -K
+
+Step 11: Write the playbook
+Create the file site.yml. It installs nginx, starts it and creates a home page on all hosts in the webservers
+group.
+File: site.yml
+---
+- name: Configure web servers
+ hosts: webservers
+ become: yes
+ tasks:
+ - name: Install nginx
+ apt:
+ name: nginx
+ state: present
+ update_cache: yes
+ - name: Start and enable nginx
+ service:
+ name: nginx
+ state: started
+ enabled: yes
+ - name: Create home page
+ copy:
+ content: "Hello from Ansible\n"
+ dest: /var/www/html/index.html
+Meaning: hosts picks the group from the inventory, become: yes runs tasks as root (sudo), and each task
+calls one module with the desired state (present, started, file content).
+
+Step 12: Check the syntax and do a dry run
+--syntax-check finds YAML mistakes. --check shows what would change without changing anything.
+ansible-playbook -i inventory.ini site.yml --syntax-check
+ansible-playbook -i inventory.ini site.yml --check -K
+
+Step 13: Run the playbook
+Enter the sudo password when asked. The summary at the end (PLAY RECAP) shows ok, changed and
+failed counts.
+ansible-playbook -i inventory.ini site.yml -K
+
+Step 14: Verify the result
+curl http://localhost
+systemctl status nginx
+
+Step 15: Run the playbook again to see idempotency
+This time the recap shows changed=0, because everything is already in the desired state.
+ansible-playbook -i inventory.ini site.yml -K
