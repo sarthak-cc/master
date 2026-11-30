@@ -1,0 +1,160 @@
+# **Docker Practical: Create, Build and Run a Container on Linux**
+
+**Aim:** Write a Dockerfile for a sample application, build a Docker image, run a container and verify the application execution.
+
+**Platform: Ubuntu Linux**
+
+## **1. Install Docker on Linux**
+
+Open the terminal and execute:
+
+```
+sudo apt update
+sudo apt install -y docker.io
+```
+
+Start Docker:
+
+```
+sudo systemctl start docker
+sudo systemctl enable docker
+```
+
+Verify Docker installation:
+
+```
+sudo docker --version
+```
+
+## **2. Create a sample application**
+
+Create a project directory:
+
+```
+mkdir docker-practical
+cd docker-practical
+```
+
+Create an HTML file:
+
+```
+nano index.html
+```
+
+Write the following code:
+
+```
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Docker Practical</title>
+</head>
+<body>
+    <h1>Hello from Docker!</h1>
+    <p>My application is running inside a Docker container.</p>
+</body>
+</html>
+```
+
+Save the file using `Ctrl+O`, Enter, and `Ctrl+X`.
+
+## **3. Create a Dockerfile**
+
+Create a file named `Dockerfile`:
+
+```
+nano Dockerfile
+```
+
+Write the following:
+
+```
+FROM nginx:latest
+
+COPY index.html /usr/share/nginx/html/index.html
+
+EXPOSE 80
+```
+
+Save and exit.
+
+**Explanation:**
+
+| Instruction         | Meaning                                             |
+| ------------------- | --------------------------------------------------- |
+| `FROM nginx:latest` | Uses the Nginx base image.                          |
+| `COPY`              | Copies our HTML file into the web server directory. |
+| `EXPOSE 80`         | Specifies the port used by the web application.     |
+
+## **4. Build the Docker image**
+
+Run this command inside the `docker-practical` directory:
+
+```
+sudo docker build -t my-web-app .
+```
+
+- `build` – creates a Docker image.
+- `-t my-web-app` – assigns a name to the image.
+- `.` – uses the current directory as the build context.
+
+Verify the image:
+
+```
+sudo docker images
+```
+
+## **5. Run the Docker container**
+
+```
+sudo docker run -d -p 8080:80 --name my-container my-web-app
+```
+
+**Explanation:**
+
+| Command               | Meaning                                   |
+| --------------------- | ----------------------------------------- |
+| `-d`                  | Runs the container in background.         |
+| `-p 8080:80`          | Maps host port 8080 to container port 80. |
+| `--name my-container` | Assigns a name to the container.          |
+| `my-web-app`          | Docker image name.                        |
+
+## **6. Verify container execution**
+
+Check running containers:
+
+```
+sudo docker ps
+```
+
+
+Verify the application using the terminal:
+
+```
+curl http://localhost:8080
+```
+
+**Expected output:**
+
+```
+<h1>Hello from Docker!</h1>
+<p>My application is running inside a Docker container.</p>
+```
+
+## **7. Useful Docker commands**
+
+| Command                          | Purpose                                          |
+| -------------------------------- | ------------------------------------------------ |
+| `sudo docker images`             | List Docker images.                              |
+| `sudo docker ps`                 | List running containers.                         |
+| `sudo docker ps -a`              | List all containers.                             |
+| `sudo docker logs my-container`  | View container logs.                             |
+| `sudo docker stop my-container`  | Stop the container.                              |
+| `sudo docker start my-container` | Start the stopped container.                     |
+| `sudo docker rm my-container`    | Remove a container (after stopping it).          |
+| `sudo docker rmi my-web-app`     | Remove the image (after removing its container). |
+
+## **8. Practical workflow**
+
+Create index.html Create Dockerfile Build Docker Image Run Container Verify using curl Application running
+
