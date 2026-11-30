@@ -1,0 +1,221 @@
+Part A: Install Ansible on Ubuntu Linux
+Step 1: Install Ansible
+sudo apt update
+sudo apt install -y ansible
+ansible --version
+
+
+This installs Ansible on the Linux control node.
+
+Part B: Practical – Inventory, Ad-hoc Commands and Playbook
+Step 2: Create a working folder
+mkdir ansible-lab
+cd ansible-lab
+
+
+Step 3: Create the inventory file
+Create a file named inventory.ini.
+nano inventory.ini
+
+
+Write the following:
+[webservers]
+localhost ansible_connection=local
+
+[dbservers]
+localhost ansible_connection=local
+
+[all:vars]
+ansible_python_interpreter=/usr/bin/python3
+
+
+This practical uses your own Linux machine as the managed node, so SSH configuration is not required.
+
+Save using Ctrl+O, Enter and Ctrl+X.
+Meaning of inventory
+Term	Meaning
+[webservers]	Group containing web server hosts.
+[dbservers]	Group containing database server hosts.
+localhost	Your own Linux machine.
+ansible_connection=local	Executes tasks locally instead of connecting through SSH.
+[all:vars]	Variables applicable to all hosts.
+ansible_python_interpreter	Specifies the Python interpreter Ansible uses.
+
+
+Step 4: View the inventory
+List the inventory:
+ansible-inventory -i inventory.ini --list
+
+
+View the inventory in graph format:
+ansible-inventory -i inventory.ini --graph
+
+
+This displays the host groups and the machines assigned to them.
+
+Step 5: Test the connection using the ping module
+ansible all -i inventory.ini -m ping
+
+
+Expected output:
+localhost | SUCCESS => {
+    "changed": false,
+    "ping": "pong"
+}
+
+
+SUCCESS with pong means Ansible can communicate with the host.
+
+Step 6: Run ad-hoc commands
+Ad-hoc commands are used to perform quick tasks without writing a playbook.
+
+1. Check system uptime
+ansible all -i inventory.ini -m command -a "uptime"
+
+
+2. Check disk space
+ansible webservers -i inventory.ini -m command -a "df -h"
+
+
+3. Install Git using Ansible
+ansible webservers -i inventory.ini -m apt -a "name=git state=present" --become -K
+
+
+- -m specifies the module.
+- -a specifies the arguments.
+- --become executes the command with elevated privileges.
+- -K asks for the sudo password.
+
+Part C: Write the Ansible Playbook
+Step 7: Create the playbook
+Create a file named site.yml:
+nano site.yml
+
+
+Write the following code:
+---
+- name: Configure web servers
+  hosts: webservers
+  become: yes
+
+  tasks:
+    - name: Install nginx
+      apt:
+        name: nginx
+        state: present
+        update_cache: yes
+
+    - name: Start and enable nginx
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+
+    - name: Create home page
+      copy:
+        content: "Hello from Ansible\n"
+        dest: /var/www/html/index.html
+
+
+Save and exit.
+Explanation
+Instruction	Meaning
+hosts: webservers	Selects the webservers group from the inventory.
+become: yes	Runs tasks with root privileges.
+tasks	Contains tasks to be performed.
+apt	Installs software packages.
+name: nginx	Specifies the package to install.
+state: present	Ensures the package is installed.
+service	Manages services.
+state: started	Ensures Nginx is running.
+enabled: yes	Starts Nginx automatically on boot.
+copy	Creates or modifies a file.
+content	Specifies the text to write into the file.
+dest	Specifies the destination file path.
+
+
+Step 8: Check playbook syntax
+ansible-playbook -i inventory.ini site.yml --syntax-check
+
+
+Expected:
+playbook: site.yml
+
+
+Step 9: Perform a dry run
+ansible-playbook -i inventory.ini site.yml --check -K
+
+
+- --check performs a dry run.
+- It shows what changes would be made without actually applying them.
+- -K prompts for the sudo password.
+
+Step 10: Execute the playbook
+ansible-playbook -i inventory.ini site.yml -K
+
+
+Enter your Linux sudo password when prompted.
+
+Expected output:
+PLAY [Configure web servers]
+
+TASK [Install nginx]
+changed
+
+TASK [Start and enable nginx]
+ok
+
+TASK [Create home page]
+changed
+
+PLAY RECAP
+localhost : ok=3 changed=2 unreachable=0 failed=0
+
+
+The actual output can vary depending on whether Nginx was already installed and running.
+
+Step 11: Verify the result
+1. Verify Nginx service status
+sudo systemctl status nginx
+
+
+It should show active (running).
+
+2. Verify the web page
+curl http://localhost
+
+
+Expected output:
+Hello from Ansible
+
+
+3. Verify the web server using a browser
+
+Open:
+http://localhost
+ Copy
+
+
+Step 12: Run the playbook again to check idempotency
+Execute the same command again:
+ansible-playbook -i inventory.ini site.yml -K
+
+
+Expected output:
+PLAY RECAP
+localhost : ok=3 changed=0 unreachable=0 failed=0
+
+
+Idempotency
+Idempotency means running the same automation repeatedly produces the same desired state without making unnecessary changes.
+
+First run: Changes are made to install and configure Nginx.
+
+  Second run: changed=0 because everything is already configured.
+
+
+Practical workflow
+
+Sequence to remember in the exam:
+
+Install → Inventory → Graph → Ping → Ad-hoc → Playbook → Syntax → Dry Run → Execute → Verify → Idempotency
